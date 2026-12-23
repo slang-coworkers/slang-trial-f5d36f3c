@@ -1,5 +1,6 @@
 #include "slang-compiler-options.h"
 
+#include "core/slang-type-text-util.h"
 #include "core/slang-writer.h"
 #include "slang-compiler.h"
 
@@ -45,6 +46,18 @@ void CompilerOptionSet::writeCommandLineArgs(Session* globalSession, StringBuild
 {
     for (auto& option : options)
     {
+        // `DebugInformationFormat` is derived from `-g<format>` and has no registered
+        // CLI name to look up, so it is spelled through the flag that sets it.
+        if (option.key == CompilerOptionName::DebugInformationFormat)
+        {
+            for (auto v : option.value)
+            {
+                sb << " -g"
+                   << TypeTextUtil::getDebugInfoFormatName(SlangDebugInfoFormat(v.intValue));
+            }
+            continue;
+        }
+
         auto optionInfoIndex = globalSession->m_commandOptions.findOptionByUserValue(
             CommandOptions::UserValue(option.key));
         if (optionInfoIndex == -1)
@@ -144,6 +157,38 @@ void CompilerOptionSet::writeCommandLineArgs(Session* globalSession, StringBuild
                 sb << " -O" << v.intValue;
             }
             break;
+        case CompilerOptionName::DebugInformation:
+            for (auto v : option.value)
+            {
+                sb << " -g" << v.intValue;
+            }
+            break;
+        case CompilerOptionName::Language:
+            for (auto v : option.value)
+            {
+                auto languageName =
+                    NameValueUtil::findName(TypeTextUtil::getLanguageInfos(), v.intValue);
+                if (languageName.getLength())
+                    sb << " " << name << " " << languageName;
+            }
+            break;
+        case CompilerOptionName::Profile:
+            for (auto v : option.value)
+            {
+                auto profileName = Profile(v.intValue).getName();
+                if (UnownedStringSlice(profileName) != toSlice("unknown"))
+                    sb << " " << name << " " << profileName;
+            }
+            break;
+        case CompilerOptionName::LineDirectiveMode:
+            for (auto v : option.value)
+            {
+                auto modeName =
+                    NameValueUtil::findName(TypeTextUtil::getLineDirectiveInfos(), v.intValue);
+                if (modeName.getLength())
+                    sb << " " << name << " " << modeName;
+            }
+            break;
         case CompilerOptionName::DownstreamArgs:
             for (auto v : option.value)
             {
@@ -170,6 +215,7 @@ void CompilerOptionSet::writeCommandLineArgs(Session* globalSession, StringBuild
         case CompilerOptionName::DefaultImageFormatUnknown:
         case CompilerOptionName::DisableDynamicDispatch:
         case CompilerOptionName::DisableSpecialization:
+        case CompilerOptionName::MinimumSlangOptimization:
         case CompilerOptionName::DumpIntermediates:
         case CompilerOptionName::SkipSPIRVValidation:
             if (option.value.getCount() && option.value[0].intValue != 0)
